@@ -23,8 +23,13 @@ jobs:
 
       - run: npm install -g @zeppos/zeus-cli
 
-      - name: Compilar
-        run: zeus build
+      - name: Compilar (un paquete por modelo)
+        run: |
+          for t in gtr3 gtr3-pro gts3; do
+            echo "== $t"
+            zeus build -t "$t"
+          done
+          find . -name '*.zpk' -o -name '*.zab' | head
 
       - uses: actions/upload-artifact@v4
         with:
