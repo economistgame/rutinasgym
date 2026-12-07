@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { FlatList, Modal, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { FlatList, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore, uid } from '../store';
 import { colors } from '../theme';
 import { Button } from './ui';
+
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function ExercisePicker({
   visible,
@@ -15,7 +17,18 @@ export function ExercisePicker({
 }) {
   const { exercises, update } = useStore();
   const [q, setQ] = useState('');
-  const list = exercises.filter((e) => e.name.toLowerCase().includes(q.toLowerCase()));
+  const [muscle, setMuscle] = useState<string | null>(null);
+
+  const muscles = useMemo(() => Array.from(new Set(exercises.map((e) => e.muscle))).sort(), [exercises]);
+  const indexed = useMemo(() => exercises.map((e) => ({ e, key: norm(e.name) })), [exercises]);
+
+  const list = useMemo(() => {
+    const nq = norm(q.trim());
+    const words = nq ? nq.split(/\s+/) : [];
+    return indexed
+      .filter(({ e, key }) => (!muscle || e.muscle === muscle) && words.every((w) => key.includes(w)))
+      .map(({ e }) => e);
+  }, [indexed, q, muscle]);
 
   const createCustom = () => {
     const name = q.trim();
@@ -26,6 +39,8 @@ export function ExercisePicker({
     onPick(id);
   };
 
+  const exact = list.some((e) => norm(e.name) === norm(q.trim()));
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -34,20 +49,32 @@ export function ExercisePicker({
             style={st.search}
             value={q}
             onChangeText={setQ}
-            placeholder="Buscar o crear ejercicio…"
+            placeholder="Buscar ejercicio (p. ej. bench, squat, curl)…"
             placeholderTextColor={colors.muted}
+            autoCorrect={false}
           />
-          {q.trim() !== '' && !list.some((e) => e.name.toLowerCase() === q.trim().toLowerCase()) && (
-            <Button title={`Crear "${q.trim()}"`} onPress={createCustom} />
-          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <Chip label="Todos" active={muscle === null} onPress={() => setMuscle(null)} />
+            {muscles.map((m) => (
+              <Chip key={m} label={m} active={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
+            ))}
+          </ScrollView>
+          {q.trim() !== '' && !exact && <Button title={`Crear "${q.trim()}"`} onPress={createCustom} />}
+          <Text style={{ color: colors.muted, fontSize: 12 }}>{list.length} ejercicios</Text>
         </View>
         <FlatList
           data={list}
           keyExtractor={(e) => e.id}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={20}
+          windowSize={8}
           renderItem={({ item }) => (
             <Pressable style={st.row} onPress={() => onPick(item.id)}>
-              <Text style={{ color: colors.text, fontSize: 16 }}>{item.name}</Text>
-              <Text style={{ color: colors.muted }}>{item.muscle}</Text>
+              <Text style={{ color: colors.text, fontSize: 16, flex: 1 }}>{item.name}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'right' }}>
+                {item.muscle}
+                {item.equipment ? ` · ${item.equipment}` : ''}
+              </Text>
             </Pressable>
           )}
         />
@@ -56,6 +83,22 @@ export function ExercisePicker({
         </View>
       </SafeAreaView>
     </Modal>
+  );
+}
+
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        backgroundColor: active ? colors.accent : colors.card,
+      }}
+    >
+      <Text style={{ color: colors.text, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -71,6 +114,7 @@ const st = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    gap: 12,
     justifyContent: 'space-between',
     padding: 16,
     borderBottomWidth: 1,

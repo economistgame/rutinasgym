@@ -1,4 +1,4 @@
-export type Exercise = { id: string; name: string; muscle: string };
+export type Exercise = { id: string; name: string; muscle: string; equipment?: string };
 export type RoutineExercise = { exerciseId: string; sets: number; reps: number };
 export type Routine = { id: string; name: string; exercises: RoutineExercise[] };
 export type SetLog = { reps: number; weight: number; done: boolean };

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { DEFAULT_EXERCISES } from './exercises';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { CATALOG_EXERCISES, DEFAULT_EXERCISES } from './exercises';
 import { ActiveWorkout, Exercise, Routine, WorkoutLog } from './types';
 
 type State = {
@@ -53,8 +53,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state]);
 
   const update = useCallback((fn: (s: State) => State) => setState(fn), []);
-  const exercises = [...DEFAULT_EXERCISES, ...state.customExercises];
-  const exerciseName = (id: string) => exercises.find((e) => e.id === id)?.name ?? id;
+  const exercises = useMemo(
+    () => [...DEFAULT_EXERCISES, ...state.customExercises, ...CATALOG_EXERCISES],
+    [state.customExercises],
+  );
+  const exerciseName = useCallback((id: string) => exercises.find((e) => e.id === id)?.name ?? id, [exercises]);
 
   return (
     <StoreCtx.Provider value={{ ...state, ready, exercises, exerciseName, update }}>

@@ -30,6 +30,11 @@ Mini-app **independiente**: las rutinas se editan en `watch-amazfit/utils/routin
 reloj. No sincroniza con el móvil todavía. Es la API 1.0: no funciona en relojes con Zepp OS 2+ (necesitarían otra capa).
 El `appId` (20431) es provisional; para publicar hay que registrarlo en el portal de desarrolladores de Zepp.
 
+## Catálogo de ejercicios
+`src/data/catalog.json` contiene 880 ejercicios de [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+(licencia Unlicense, dominio público). Los nombres están en inglés; músculo y material se han traducido al español.
+Además hay 12 ejercicios propios en español (`src/exercises.ts`) y los que crees tú desde el buscador.
+
 ## Estado de verificación
 - Comprobado en este entorno: `tsc`, `expo export` (Android), `expo prebuild` de iOS y Android (incluido el target del reloj).
 - **No probado**: ejecución en dispositivos, compilación Xcode del target watchOS, `zeus build` de Amazfit,
