@@ -1,13 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
-import { Card, ui } from '../components/ui';
+import { Chip } from '../components/Chip';
+import { Card, useUI } from '../components/ui';
 import { e1rm, useStore } from '../store';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 
 type Point = { t: number; value: number };
 
 export function ProgressScreen() {
+  const ui = useUI();
+  const { colors } = useTheme();
   const { workouts, exercises } = useStore();
   const used = useMemo(() => {
     const ids = new Set<string>();
@@ -40,18 +43,7 @@ export function ProgressScreen() {
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {used.map((e) => (
-              <Pressable
-                key={e.id}
-                onPress={() => setSel(e.id)}
-                style={{
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: 20,
-                  backgroundColor: e.id === current ? colors.accent : colors.card,
-                }}
-              >
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{e.name}</Text>
-              </Pressable>
+              <Chip key={e.id} label={e.name} active={e.id === current} onPress={() => setSel(e.id)} />
             ))}
           </ScrollView>
           <Card>
@@ -66,6 +58,8 @@ export function ProgressScreen() {
 }
 
 function Chart({ points }: { points: Point[] }) {
+  const ui = useUI();
+  const { colors } = useTheme();
   const W = 320, H = 180, P = 28;
   if (points.length < 2) {
     return <Text style={ui.muted}>Necesitas al menos 2 sesiones para ver la gráfica.</Text>;

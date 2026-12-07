@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Card, ui } from '../components/ui';
+import { Card, useUI } from '../components/ui';
 import { useStore, volume } from '../store';
-import { colors } from '../theme';
+import { Colors, useStyles, useTheme } from '../theme';
 import { dayKey } from '../workout';
 
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
 export function HistoryScreen() {
+  const ui = useUI();
+  const { colors } = useTheme();
+  const st = useStyles(makeStyles);
   const { workouts } = useStore();
   const today = new Date();
   const [cursor, setCursor] = useState({ y: today.getFullYear(), m: today.getMonth() });
@@ -56,7 +59,7 @@ export function HistoryScreen() {
             return (
               <Pressable key={i} style={st.cell} onPress={() => setSelected(sel ? null : key)}>
                 <View style={[st.day, has && { backgroundColor: colors.accent }, sel && { borderWidth: 2, borderColor: colors.text }]}>
-                  <Text style={{ color: has ? '#fff' : colors.text }}>{d}</Text>
+                  <Text style={{ color: has ? colors.onAccent : colors.text }}>{d}</Text>
                 </View>
               </Pressable>
             );
@@ -70,7 +73,7 @@ export function HistoryScreen() {
         <Card key={w.id}>
           <Text style={ui.h2}>{w.routineName}</Text>
           <Text style={[ui.muted, { marginBottom: 6 }]}>
-            {new Date(w.startedAt).toLocaleDateString('es-ES')} · {Math.max(1, Math.round((w.endedAt - w.startedAt) / 60000))} min · {Math.round(volume(w))} kg de volumen
+            {new Date(w.startedAt).toLocaleDateString('es-ES')}{w.gym ? ` · ${w.gym}` : ''} · {Math.max(1, Math.round((w.endedAt - w.startedAt) / 60000))} min · {Math.round(volume(w))} kg de volumen
           </Text>
           {w.exercises.map((e, i) => (
             <Text key={i} style={ui.text}>
@@ -83,9 +86,10 @@ export function HistoryScreen() {
   );
 }
 
-const st = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   nav: { color: colors.text, fontSize: 28, paddingHorizontal: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4 },
   day: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-});
+  });
