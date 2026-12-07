@@ -1,19 +1,25 @@
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
-import { Button, Card, ui } from '../components/ui';
+import { ExerciseImage } from '../components/ExerciseImage';
+import { Button, Card, useUI } from '../components/ui';
 import { useStore } from '../store';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 import { buildActive } from '../workout';
 
 export function RoutinesScreen() {
   const nav = useNavigation<any>();
-  const { routines, workouts, active, exerciseName, update } = useStore();
+  const ui = useUI();
+  const { colors } = useTheme();
+  const { routines, workouts, active, exerciseName, exerciseById, update } = useStore();
 
   const start = (routineId: string | null) => {
     const go = () => {
       const r = routines.find((x) => x.id === routineId) ?? null;
-      update((s) => ({ ...s, active: buildActive(r, workouts, exerciseName) }));
+      update((s) => ({
+        ...s,
+        active: { ...buildActive(r, workouts, exerciseName), gym: s.lastGym || undefined },
+      }));
       nav.navigate('Workout');
     };
     if (active) {
@@ -31,7 +37,10 @@ export function RoutinesScreen() {
       {active && (
         <Card style={{ borderColor: colors.accent }}>
           <Text style={ui.h2}>Entreno en curso</Text>
-          <Text style={[ui.muted, { marginBottom: 10 }]}>{active.routineName}</Text>
+          <Text style={[ui.muted, { marginBottom: 10 }]}>
+            {active.routineName}
+            {active.gym ? ` · ${active.gym}` : ''}
+          </Text>
           <Button title="Continuar" onPress={() => nav.navigate('Workout')} />
         </Card>
       )}
@@ -50,7 +59,14 @@ export function RoutinesScreen() {
       {routines.map((r) => (
         <Card key={r.id}>
           <Text style={ui.h2}>{r.name}</Text>
-          <Text style={[ui.muted, { marginVertical: 6 }]}>
+          {r.exercises.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+              {r.exercises.slice(0, 6).map((e, i) => (
+                <ExerciseImage key={i} exercise={exerciseById(e.exerciseId)} size={40} />
+              ))}
+            </View>
+          )}
+          <Text style={[ui.muted, { marginVertical: 8 }]}>
             {r.exercises.map((e) => `${exerciseName(e.exerciseId)} ${e.sets}×${e.reps}`).join(' · ') || 'Sin ejercicios'}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>

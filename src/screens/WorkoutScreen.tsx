@@ -1,20 +1,27 @@
 import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Chip } from '../components/Chip';
+import { ExerciseImage } from '../components/ExerciseImage';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { NumInput } from '../components/NumInput';
 import { RestTimer } from '../components/RestTimer';
-import { Button, Card, ui } from '../components/ui';
+import { Button, Card, useUI } from '../components/ui';
 import { uid, useStore } from '../store';
-import { colors } from '../theme';
+import { Colors, useStyles, useTheme } from '../theme';
 import { ActiveWorkout } from '../types';
 import { watchBridge } from '../watch/bridge';
 import { lastSets } from '../workout';
 
 export function WorkoutScreen() {
   const nav = useNavigation<any>();
-  const { active, workouts, restSeconds, exerciseName, update } = useStore();
+  const ui = useUI();
+  const { colors } = useTheme();
+  const st = useStyles(makeStyles);
+  const { active, workouts, restSeconds, gyms, exerciseName, exerciseById, update } = useStore();
+  const [addingGym, setAddingGym] = useState(false);
+  const [gymText, setGymText] = useState('');
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const clearRest = useCallback(() => setRestEndsAt(null), []);
@@ -76,12 +83,33 @@ export function WorkoutScreen() {
       ...s,
       workouts: [
         ...s.workouts,
-        { id: uid(), routineName: active.routineName, startedAt: active.startedAt, endedAt: Date.now(), exercises },
+        {
+          id: uid(),
+          routineName: active.routineName,
+          gym: active.gym,
+          startedAt: active.startedAt,
+          endedAt: Date.now(),
+          exercises,
+        },
       ],
+      gyms: active.gym && !s.gyms.includes(active.gym) ? [...s.gyms, active.gym] : s.gyms,
+      lastGym: active.gym ?? '',
       active: null,
     }));
     setRestEndsAt(null);
     nav.goBack();
+  };
+
+  const addGym = () => {
+    const name = gymText.trim();
+    if (!name) return;
+    update((s) => ({
+      ...s,
+      gyms: s.gyms.includes(name) ? s.gyms : [...s.gyms, name],
+      active: s.active ? { ...s.active, gym: name } : s.active,
+    }));
+    setGymText('');
+    setAddingGym(false);
   };
 
   const discard = () =>
@@ -108,11 +136,43 @@ export function WorkoutScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Text style={ui.h1}>{active.routineName}</Text>
 
+        <Card>
+          <Text style={[ui.muted, { marginBottom: 8 }]}>Gimnasio</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {gyms.map((g) => (
+              <Chip
+                key={g}
+                label={g}
+                active={active.gym === g}
+                onPress={() => setActive((a) => ({ ...a, gym: a.gym === g ? undefined : g }))}
+              />
+            ))}
+            <Chip label={gyms.length ? '+ Otro' : '+ Añadir gimnasio'} onPress={() => setAddingGym((v) => !v)} />
+          </ScrollView>
+          {addingGym && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <TextInput
+                style={st.gymInput}
+                value={gymText}
+                onChangeText={setGymText}
+                placeholder="Nombre del gimnasio"
+                placeholderTextColor={colors.muted}
+                onSubmitEditing={addGym}
+                autoFocus
+              />
+              <Button title="Añadir" onPress={addGym} />
+            </View>
+          )}
+        </Card>
+
         {active.exercises.map((e, ei) => {
           const prev = lastSets(workouts, e.exerciseId);
           return (
             <Card key={ei}>
-              <Text style={ui.h2}>{e.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                <ExerciseImage exercise={exerciseById(e.exerciseId)} size={48} />
+                <Text style={[ui.h2, { flex: 1 }]}>{e.name}</Text>
+              </View>
               {prev && (
                 <Text style={[ui.muted, { marginBottom: 8 }]}>
                   Última vez: {prev.map((s) => `${s.weight}kg×${s.reps}`).join(' · ')}
@@ -155,7 +215,7 @@ export function WorkoutScreen() {
                     />
                   </View>
                   <Pressable onPress={() => markDone(ei, si)} style={[st.check, x.done && { backgroundColor: colors.good }]}>
-                    <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text>
+                    <Text style={{ color: colors.onAccent, fontWeight: '800' }}>✓</Text>
                   </Pressable>
                 </View>
               ))}
@@ -220,8 +280,19 @@ export function WorkoutScreen() {
   );
 }
 
-const st = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+  gymInput: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    color: colors.text,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 12,
+    fontSize: 15,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   check: { width: 44, height: 40, borderRadius: 10, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-});
+  });

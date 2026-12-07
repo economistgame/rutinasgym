@@ -9,6 +9,10 @@ type State = {
   customExercises: Exercise[];
   restSeconds: number;
   active: ActiveWorkout | null;
+  theme: 'light' | 'dark';
+  accent: string;
+  gyms: string[];
+  lastGym: string;
 };
 
 const KEY = 'entrenos:v1';
@@ -18,12 +22,17 @@ const initial: State = {
   customExercises: [],
   restSeconds: 90,
   active: null,
+  theme: 'light',
+  accent: '#2563eb',
+  gyms: [],
+  lastGym: '',
 };
 
 type Ctx = State & {
   ready: boolean;
   exercises: Exercise[];
   exerciseName: (id: string) => string;
+  exerciseById: (id: string) => Exercise | undefined;
   update: (fn: (s: State) => State) => void;
 };
 
@@ -57,10 +66,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => [...DEFAULT_EXERCISES, ...state.customExercises, ...CATALOG_EXERCISES],
     [state.customExercises],
   );
-  const exerciseName = useCallback((id: string) => exercises.find((e) => e.id === id)?.name ?? id, [exercises]);
+  const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e] as const)), [exercises]);
+  const exerciseById = useCallback((id: string) => byId.get(id), [byId]);
+  const exerciseName = useCallback((id: string) => byId.get(id)?.name ?? id, [byId]);
 
   return (
-    <StoreCtx.Provider value={{ ...state, ready, exercises, exerciseName, update }}>
+    <StoreCtx.Provider value={{ ...state, ready, exercises, exerciseName, exerciseById, update }}>
       {children}
     </StoreCtx.Provider>
   );

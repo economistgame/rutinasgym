@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { Colors, radius, useStyles } from '../theme';
 
 type Props = { endsAt: number | null; onAdd: (s: number) => void; onSkip: () => void };
 
 export function RestTimer({ endsAt, onAdd, onSkip }: Props) {
+  const s = useStyles(makeStyles);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -44,7 +45,8 @@ export function RestTimer({ endsAt, onAdd, onSkip }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -58,4 +60,4 @@ const s = StyleSheet.create({
   time: { color: '#fff', fontSize: 28, fontWeight: '800', flex: 1, fontVariant: ['tabular-nums'] },
   btn: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   btnText: { color: '#fff', fontWeight: '700' },
-});
+  });

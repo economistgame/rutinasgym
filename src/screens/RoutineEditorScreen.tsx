@@ -3,15 +3,18 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { NumInput } from '../components/NumInput';
-import { Button, Card, ui } from '../components/ui';
+import { ExerciseImage } from '../components/ExerciseImage';
+import { Button, Card, useUI } from '../components/ui';
 import { uid, useStore } from '../store';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
 import { Routine } from '../types';
 
 export function RoutineEditorScreen() {
   const nav = useNavigation<any>();
   const { params } = useRoute<any>();
-  const { routines, exerciseName, update } = useStore();
+  const ui = useUI();
+  const { colors } = useTheme();
+  const { routines, exerciseName, exerciseById, update } = useStore();
   const existing = routines.find((r) => r.id === params?.id);
   const [routine, setRoutine] = useState<Routine>(existing ?? { id: uid(), name: '', exercises: [] });
   const [picking, setPicking] = useState(false);
@@ -64,8 +67,9 @@ export function RoutineEditorScreen() {
 
       {routine.exercises.map((e, i) => (
         <Card key={i}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={ui.h2}>{exerciseName(e.exerciseId)}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <ExerciseImage exercise={exerciseById(e.exerciseId)} size={44} />
+            <Text style={[ui.h2, { flex: 1 }]}>{exerciseName(e.exerciseId)}</Text>
             <Pressable onPress={() => setRoutine((r) => ({ ...r, exercises: r.exercises.filter((_, j) => j !== i) }))}>
               <Text style={{ color: colors.danger }}>Quitar</Text>
             </Pressable>

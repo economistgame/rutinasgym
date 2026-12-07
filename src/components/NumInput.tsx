@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
-import { colors } from '../theme';
+import { Colors, useStyles, useTheme } from '../theme';
 
 export function NumInput({
   value,
@@ -11,6 +11,8 @@ export function NumInput({
   onChange: (n: number) => void;
   decimal?: boolean;
 }) {
+  const st = useStyles(makeStyles);
+  const { colors } = useTheme();
   const [text, setText] = useState(value ? String(value) : '');
   useEffect(() => {
     const parsed = parseFloat(text.replace(',', '.'));
@@ -35,7 +37,8 @@ export function NumInput({
   );
 }
 
-const st = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   input: {
     backgroundColor: colors.bg,
     color: colors.text,
@@ -48,4 +51,4 @@ const st = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-});
+  });
