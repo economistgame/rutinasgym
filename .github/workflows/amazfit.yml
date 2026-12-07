@@ -1,0 +1,32 @@
+# Empaqueta la mini-app de Amazfit (Zepp OS 1.0: GTR 3, GTR 3 Pro, T-Rex 2, GTS 3).
+name: Build Amazfit (Zepp OS 1.0)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['watch-amazfit/**']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: watch-amazfit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install -g @zeppos/zeus-cli
+
+      - name: Compilar
+        run: zeus build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entrenos-amazfit
+          path: watch-amazfit/dist/*

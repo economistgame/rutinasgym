@@ -1,0 +1,38 @@
+# Compila la app de Android y publica un .apk instalable (firmado con la clave de depuración de Expo).
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['watch-amazfit/**', 'targets/**', 'README.md']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Generar proyecto nativo Android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entrenos-apk
+          path: android/app/build/outputs/apk/release/*.apk

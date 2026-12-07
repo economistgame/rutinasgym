@@ -1,0 +1,54 @@
+# Compila la app de iOS (con la app del Apple Watch embebida) SIN firmar
+# y publica un .ipa. Fírmalo e instálalo con Sideloadly (Apple ID gratuito, caduca a los 7 días).
+name: Build iOS IPA (sin firmar)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['watch-amazfit/**', 'README.md']
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generar proyecto nativo iOS (incluye target watchOS)
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Instalar pods
+        run: cd ios && pod install
+
+      - name: Compilar sin firmar
+        run: |
+          cd ios
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 60
+
+      - name: Empaquetar .ipa
+        run: |
+          APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "App: $APP"
+          ls "$APP" | head -30
+          ls "$APP/Watch" 2>/dev/null || echo "AVISO: no se encontró la app del reloj embebida en $APP/Watch"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry Entrenos.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entrenos-ipa
+          path: Entrenos.ipa

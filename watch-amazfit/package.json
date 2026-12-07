@@ -1,0 +1,7 @@
+{
+  "name": "entrenos-amazfit",
+  "version": "1.0.0",
+  "description": "Entrenos para Amazfit (Zepp OS 1.0)",
+  "main": "app.js",
+  "license": "ISC"
+}
