@@ -30,6 +30,11 @@ Mini-app **independiente**: las rutinas se editan en `watch-amazfit/utils/routin
 reloj. No sincroniza con el móvil todavía. Es la API 1.0: no funciona en relojes con Zepp OS 2+ (necesitarían otra capa).
 El `appId` (20431) es provisional; para publicar hay que registrarlo en el portal de desarrolladores de Zepp.
 
+## LPM medio
+Se guarda por entreno. Se calcula solo si el reloj envía eventos `heart-rate` al puente (`src/watch/bridge.ts`);
+las apps de reloj actuales **todavía no los envían** (Apple Watch necesitaría HealthKit, que requiere cuenta de pago),
+así que de momento se puede introducir a mano en el detalle del entreno.
+
 ## Catálogo de ejercicios
 `src/data/catalog.json` contiene 880 ejercicios de [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 (licencia Unlicense, dominio público). Los nombres están en inglés; músculo y material se han traducido al español.

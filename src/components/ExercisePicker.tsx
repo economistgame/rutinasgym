@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useStore, uid } from '../store';
 import { Colors, useStyles, useTheme } from '../theme';
 import { Chip } from './Chip';
@@ -12,7 +13,9 @@ export function ExercisePicker({
   visible,
   onClose,
   onPick,
+  gym,
 }: {
+  gym?: string;
   visible: boolean;
   onClose: () => void;
   onPick: (id: string) => void;
@@ -22,6 +25,7 @@ export function ExercisePicker({
   const st = useStyles(makeStyles);
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<string | null>(null);
+  const [onlyGym, setOnlyGym] = useState(true);
 
   const muscles = useMemo(() => Array.from(new Set(exercises.map((e) => e.muscle))).sort(), [exercises]);
   const indexed = useMemo(() => exercises.map((e) => ({ e, key: norm(e.name) })), [exercises]);
@@ -30,9 +34,14 @@ export function ExercisePicker({
     const nq = norm(q.trim());
     const words = nq ? nq.split(/\s+/) : [];
     return indexed
-      .filter(({ e, key }) => (!muscle || e.muscle === muscle) && words.every((w) => key.includes(w)))
+      .filter(
+        ({ e, key }) =>
+          (!muscle || e.muscle === muscle) &&
+          (!gym || !onlyGym || !e.gyms?.length || e.gyms.includes(gym)) &&
+          words.every((w) => key.includes(w)),
+      )
       .map(({ e }) => e);
-  }, [indexed, q, muscle]);
+  }, [indexed, q, muscle, gym, onlyGym]);
 
   const createCustom = () => {
     const name = q.trim();
@@ -47,7 +56,8 @@ export function ExercisePicker({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom', 'left', 'right']}>
         <View style={{ padding: 12, gap: 10 }}>
           <TextInput
             style={st.search}
@@ -63,6 +73,11 @@ export function ExercisePicker({
               <Chip key={m} label={m} active={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
             ))}
           </ScrollView>
+          {gym ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip label={`Solo ejercicios de ${gym}`} active={onlyGym} onPress={() => setOnlyGym((v) => !v)} />
+            </View>
+          ) : null}
           {q.trim() !== '' && !exact && <Button title={`Crear "${q.trim()}"`} onPress={createCustom} />}
           <Text style={{ color: colors.muted, fontSize: 12 }}>{list.length} ejercicios</Text>
         </View>
@@ -89,6 +104,7 @@ export function ExercisePicker({
           <Button title="Cerrar" kind="ghost" onPress={onClose} />
         </View>
       </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }

@@ -60,8 +60,11 @@ export function WorkoutScreen() {
       watchBridge.subscribe((e) => {
         if (e.type === 'set-done') markDone(e.exerciseIndex, e.setIndex);
         if (e.type === 'skip-rest') setRestEndsAt(null);
+        if (e.type === 'heart-rate' && e.bpm > 30 && e.bpm < 250) {
+          setActive((a) => ({ ...a, hrSum: (a.hrSum ?? 0) + e.bpm, hrCount: (a.hrCount ?? 0) + 1 }));
+        }
       }),
-    [markDone],
+    [markDone, setActive],
   );
 
   if (!active) {
@@ -86,6 +89,8 @@ export function WorkoutScreen() {
         {
           id: uid(),
           routineName: active.routineName,
+          name: active.name?.trim() && active.name.trim() !== active.routineName ? active.name.trim() : undefined,
+          avgHr: active.hrCount ? Math.round((active.hrSum ?? 0) / active.hrCount) : undefined,
           gym: active.gym,
           startedAt: active.startedAt,
           endedAt: Date.now(),
@@ -134,7 +139,13 @@ export function WorkoutScreen() {
         onSkip={clearRest}
       />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={ui.h1}>{active.routineName}</Text>
+        <TextInput
+          style={st.titleInput}
+          value={active.name ?? active.routineName}
+          onChangeText={(t) => setActive((a) => ({ ...a, name: t }))}
+          placeholder="Nombre del entreno"
+          placeholderTextColor={colors.muted}
+        />
 
         <Card>
           <Text style={[ui.muted, { marginBottom: 8 }]}>Gimnasio</Text>
@@ -254,6 +265,7 @@ export function WorkoutScreen() {
       </ScrollView>
 
       <ExercisePicker
+        gym={active.gym}
         visible={picking}
         onClose={() => setPicking(false)}
         onPick={(id) => {
@@ -282,6 +294,14 @@ export function WorkoutScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
+  titleInput: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '800',
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   gymInput: {
     flex: 1,
     backgroundColor: colors.bg,

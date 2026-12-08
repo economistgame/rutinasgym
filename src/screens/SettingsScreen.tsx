@@ -1,12 +1,15 @@
+import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Card, useUI } from '../components/ui';
+import { Screen } from '../components/Screen';
 import { useStore } from '../store';
 import { ACCENTS, useTheme } from '../theme';
 
 const fmtRest = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export function SettingsScreen() {
+  const nav = useNavigation<any>();
   const ui = useUI();
   const { colors } = useTheme();
   const { theme, accent, restSeconds, gyms, workouts, update } = useStore();
@@ -26,7 +29,22 @@ export function SettingsScreen() {
         text: 'Quitar',
         style: 'destructive',
         onPress: () =>
-          update((s) => ({ ...s, gyms: s.gyms.filter((x) => x !== g), lastGym: s.lastGym === g ? '' : s.lastGym })),
+          update((s) => {
+            const strip = (arr?: string[]) => {
+              const out = arr?.filter((x) => x !== g);
+              return out && out.length !== arr?.length ? out : arr;
+            };
+            const edits = Object.fromEntries(
+              Object.entries(s.exerciseEdits).map(([k, v]) => [k, v.gyms ? { ...v, gyms: strip(v.gyms) } : v]),
+            );
+            return {
+              ...s,
+              gyms: s.gyms.filter((x) => x !== g),
+              lastGym: s.lastGym === g ? '' : s.lastGym,
+              customExercises: s.customExercises.map((e) => (e.gyms ? { ...e, gyms: strip(e.gyms) } : e)),
+              exerciseEdits: edits,
+            };
+          }),
       },
     ]);
 
@@ -49,7 +67,8 @@ export function SettingsScreen() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <Screen>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Text style={ui.h1}>Ajustes</Text>
 
       <Card>
@@ -101,6 +120,14 @@ export function SettingsScreen() {
       </Card>
 
       <Card>
+        <Text style={ui.h2}>Ejercicios</Text>
+        <Text style={[ui.muted, { marginBottom: 10 }]}>
+          Edita nombres y músculos, crea los tuyos y marca en qué gimnasios puedes hacer cada uno.
+        </Text>
+        <Button title="Gestionar ejercicios" onPress={() => nav.navigate('Exercises')} />
+      </Card>
+
+      <Card>
         <Text style={ui.h2}>Mis gimnasios</Text>
         <Text style={[ui.muted, { marginBottom: 10 }]}>Elige uno al empezar cada entreno.</Text>
         {gyms.length === 0 && <Text style={ui.muted}>Todavía no hay ninguno.</Text>}
@@ -148,5 +175,6 @@ export function SettingsScreen() {
         {workouts.length} entrenos guardados en este móvil
       </Text>
     </ScrollView>
+    </Screen>
   );
 }

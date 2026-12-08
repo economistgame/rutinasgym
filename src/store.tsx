@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CATALOG_EXERCISES, DEFAULT_EXERCISES } from './exercises';
-import { ActiveWorkout, Exercise, Routine, WorkoutLog } from './types';
+import { ActiveWorkout, Exercise, ExerciseEdit, Routine, WorkoutLog } from './types';
 
 type State = {
   routines: Routine[];
@@ -13,6 +13,7 @@ type State = {
   accent: string;
   gyms: string[];
   lastGym: string;
+  exerciseEdits: Record<string, ExerciseEdit>;
 };
 
 const KEY = 'entrenos:v1';
@@ -26,6 +27,7 @@ const initial: State = {
   accent: '#2563eb',
   gyms: [],
   lastGym: '',
+  exerciseEdits: {},
 };
 
 type Ctx = State & {
@@ -63,8 +65,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback((fn: (s: State) => State) => setState(fn), []);
   const exercises = useMemo(
-    () => [...DEFAULT_EXERCISES, ...state.customExercises, ...CATALOG_EXERCISES],
-    [state.customExercises],
+    () =>
+      [...DEFAULT_EXERCISES, ...state.customExercises, ...CATALOG_EXERCISES].map((e) => {
+        const ed = state.exerciseEdits[e.id];
+        return ed ? { ...e, ...ed } : e;
+      }),
+    [state.customExercises, state.exerciseEdits],
   );
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e] as const)), [exercises]);
   const exerciseById = useCallback((id: string) => byId.get(id), [byId]);

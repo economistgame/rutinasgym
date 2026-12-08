@@ -5,7 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Platform, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { HistoryScreen } from './src/screens/HistoryScreen';
+import { ExerciseEditScreen } from './src/screens/ExerciseEditScreen';
+import { ExercisesScreen } from './src/screens/ExercisesScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
 import { ProgressScreen } from './src/screens/ProgressScreen';
 import { RoutineEditorScreen } from './src/screens/RoutineEditorScreen';
 import { RoutinesScreen } from './src/screens/RoutinesScreen';
@@ -34,8 +36,8 @@ function Tabs() {
         tabBarInactiveTintColor: colors.muted,
       }}
     >
-      <Tab.Screen name="Entrenar" component={RoutinesScreen} options={{ tabBarIcon: icon('🏋️') }} />
-      <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('📅') }} />
+      <Tab.Screen name="Inicio" component={HomeScreen} options={{ tabBarIcon: icon('🏠') }} />
+      <Tab.Screen name="Rutinas" component={RoutinesScreen} options={{ tabBarIcon: icon('🏋️') }} />
       <Tab.Screen name="Progreso" component={ProgressScreen} options={{ tabBarIcon: icon('📈') }} />
       <Tab.Screen name="Ajustes" component={SettingsScreen} options={{ tabBarIcon: icon('⚙️') }} />
     </Tab.Navigator>
@@ -67,6 +69,8 @@ function Root() {
         <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
         <Stack.Screen name="RoutineEditor" component={RoutineEditorScreen} options={{ title: 'Rutina' }} />
         <Stack.Screen name="Workout" component={WorkoutScreen} options={{ title: 'Entreno' }} />
+        <Stack.Screen name="Exercises" component={ExercisesScreen} options={{ title: 'Ejercicios' }} />
+        <Stack.Screen name="ExerciseEdit" component={ExerciseEditScreen} options={{ title: 'Ejercicio' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

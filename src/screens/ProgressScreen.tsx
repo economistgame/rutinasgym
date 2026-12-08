@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Chip } from '../components/Chip';
+import { Screen } from '../components/Screen';
 import { Card, useUI } from '../components/ui';
 import { e1rm, useStore } from '../store';
 import { useTheme } from '../theme';
@@ -35,7 +36,8 @@ export function ProgressScreen() {
   const pr = points.length ? Math.max(...points.map((p) => p.value)) : 0;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <Screen>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Text style={ui.h1}>Progreso</Text>
       {used.length === 0 ? (
         <Text style={ui.muted}>Registra tu primer entreno para ver tu evolución.</Text>
@@ -54,6 +56,7 @@ export function ProgressScreen() {
         </>
       )}
     </ScrollView>
+    </Screen>
   );
 }
 

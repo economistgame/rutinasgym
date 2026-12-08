@@ -3,6 +3,7 @@ import React from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { ExerciseImage } from '../components/ExerciseImage';
 import { Button, Card, useUI } from '../components/ui';
+import { Screen } from '../components/Screen';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { buildActive } from '../workout';
@@ -31,8 +32,9 @@ export function RoutinesScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={ui.h1}>Entrenar</Text>
+    <Screen>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <Text style={ui.h1}>Rutinas</Text>
 
       {active && (
         <Card style={{ borderColor: colors.accent }}>
@@ -80,5 +82,6 @@ export function RoutinesScreen() {
         </Card>
       ))}
     </ScrollView>
+    </Screen>
   );
 }
