@@ -10,16 +10,17 @@ import { RestTimer } from '../components/RestTimer';
 import { Button, Card, useUI } from '../components/ui';
 import { uid, useStore } from '../store';
 import { Colors, useStyles, useTheme } from '../theme';
-import { ActiveWorkout } from '../types';
+import { ActiveWorkout, SetType } from '../types';
 import { watchBridge } from '../watch/bridge';
-import { lastSets } from '../workout';
+import { PR_LABEL, bestOf, lastNote, lastSets, mergeBest, prKinds } from '../workout';
 
 export function WorkoutScreen() {
   const nav = useNavigation<any>();
   const ui = useUI();
   const { colors } = useTheme();
   const st = useStyles(makeStyles);
-  const { active, workouts, restSeconds, gyms, exerciseName, exerciseById, update } = useStore();
+  const { active, workouts, restSeconds, showRpe, gyms, exerciseName, exerciseById, update } = useStore();
+  const [prMsg, setPrMsg] = useState<string | null>(null);
   const [addingGym, setAddingGym] = useState(false);
   const [gymText, setGymText] = useState('');
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
@@ -34,8 +35,9 @@ export function WorkoutScreen() {
 
   const markDone = useCallback(
     (ei: number, si: number) => {
-      const cur = active?.exercises[ei]?.sets[si];
-      if (!cur) return;
+      const ex = active?.exercises[ei];
+      const cur = ex?.sets[si];
+      if (!active || !ex || !cur) return;
       setActive((a) => ({
         ...a,
         exercises: a.exercises.map((e, i) =>
@@ -43,11 +45,38 @@ export function WorkoutScreen() {
         ),
       }));
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      // Al completar una serie arranca el descanso; al desmarcarla se cancela
-      setRestEndsAt(cur.done ? null : Date.now() + restSeconds * 1000);
+
+      if (cur.done) {
+        setRestEndsAt(null); // al desmarcar se cancela el descanso
+        return;
+      }
+      const rest = exerciseById(ex.exerciseId)?.rest ?? restSeconds;
+      setRestEndsAt(Date.now() + rest * 1000);
+
+      // ¿Récord? La base es el historial; las series ya hechas hoy también cuentan.
+      const base = bestOf(workouts, ex.exerciseId);
+      if (base) {
+        let run = base;
+        active.exercises.forEach((e, i) =>
+          e.sets.forEach((x, j) => {
+            if (e.exerciseId === ex.exerciseId && !(i === ei && j === si)) run = mergeBest(run, x);
+          }),
+        );
+        const kinds = prKinds(run, { ...cur, done: true });
+        if (kinds.length) {
+          setPrMsg(`🏆 ${ex.name}: ${kinds.map((k) => PR_LABEL[k]).join(' · ')}`);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        }
+      }
     },
-    [active, restSeconds, setActive],
+    [active, workouts, restSeconds, exerciseById, setActive],
   );
+
+  useEffect(() => {
+    if (!prMsg) return;
+    const t = setTimeout(() => setPrMsg(null), 5000);
+    return () => clearTimeout(t);
+  }, [prMsg]);
 
   // Sincroniza con el reloj
   useEffect(() => {
@@ -138,6 +167,11 @@ export function WorkoutScreen() {
         onAdd={(sec) => setRestEndsAt((t) => (t ? t + sec * 1000 : t))}
         onSkip={clearRest}
       />
+      {prMsg && (
+        <Pressable onPress={() => setPrMsg(null)} style={st.prBanner}>
+          <Text style={{ color: colors.onAccent, fontWeight: '700' }}>{prMsg}</Text>
+        </Pressable>
+      )}
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
         <TextInput
           style={st.titleInput}
@@ -178,6 +212,23 @@ export function WorkoutScreen() {
 
         {active.exercises.map((e, ei) => {
           const prev = lastSets(workouts, e.exerciseId);
+          const exRest = exerciseById(e.exerciseId)?.rest ?? restSeconds;
+          const patchSet = (si: number, p: Partial<ActiveWorkout['exercises'][number]['sets'][number]>) =>
+            setActive((a) => ({
+              ...a,
+              exercises: a.exercises.map((ex, i) =>
+                i !== ei ? ex : { ...ex, sets: ex.sets.map((q, j) => (j === si ? { ...q, ...p } : q)) },
+              ),
+            }));
+          const setRest = (v: number) =>
+            update((s2) => ({
+              ...s2,
+              exerciseEdits: {
+                ...s2.exerciseEdits,
+                [e.exerciseId]: { ...s2.exerciseEdits[e.exerciseId], rest: Math.min(600, Math.max(15, v)) },
+              },
+            }));
+          let normalCount = 0;
           return (
             <Card key={ei}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -186,50 +237,78 @@ export function WorkoutScreen() {
               </View>
               {prev && (
                 <Text style={[ui.muted, { marginBottom: 8 }]}>
-                  Última vez: {prev.map((s) => `${s.weight}kg×${s.reps}`).join(' · ')}
+                  Última vez: {prev.map((s2) => `${s2.weight}kg×${s2.reps}`).join(' · ')}
                 </Text>
               )}
+              <TextInput
+                style={st.noteInput}
+                value={e.note ?? ''}
+                onChangeText={(t) =>
+                  setActive((a) => ({
+                    ...a,
+                    exercises: a.exercises.map((ex, i) => (i === ei ? { ...ex, note: t } : ex)),
+                  }))
+                }
+                placeholder="Notas del ejercicio…"
+                placeholderTextColor={colors.muted}
+                multiline
+              />
               <View style={st.head}>
-                <Text style={[ui.muted, { width: 28 }]}>Set</Text>
+                <Text style={[ui.muted, { width: 32, textAlign: 'center' }]}>Set</Text>
                 <Text style={[ui.muted, { flex: 1, textAlign: 'center' }]}>Kg</Text>
                 <Text style={[ui.muted, { flex: 1, textAlign: 'center' }]}>Reps</Text>
+                {showRpe && <Text style={[ui.muted, { flex: 0.8, textAlign: 'center' }]}>RPE</Text>}
                 <View style={{ width: 44 }} />
               </View>
-              {e.sets.map((x, si) => (
-                <View key={si} style={[st.row, x.done && { opacity: 0.6 }]}>
-                  <Text style={{ color: colors.text, width: 28, fontWeight: '700' }}>{si + 1}</Text>
-                  <View style={{ flex: 1, alignItems: 'center' }}>
-                    <NumInput
-                      decimal
-                      value={x.weight}
-                      onChange={(n) =>
-                        setActive((a) => ({
-                          ...a,
-                          exercises: a.exercises.map((ex, i) =>
-                            i !== ei ? ex : { ...ex, sets: ex.sets.map((q, j) => (j === si ? { ...q, weight: n } : q)) },
-                          ),
-                        }))
-                      }
-                    />
+              {e.sets.map((x, si) => {
+                const t: SetType = x.type ?? 'normal';
+                if (t === 'normal') normalCount += 1;
+                const label = t === 'warmup' ? 'W' : t === 'drop' ? 'D' : t === 'failure' ? 'F' : String(normalCount);
+                const badgeColor = t === 'warmup' ? '#ea580c' : t === 'drop' ? '#9333ea' : t === 'failure' ? colors.danger : colors.muted;
+                const next: SetType = t === 'normal' ? 'warmup' : t === 'warmup' ? 'drop' : t === 'drop' ? 'failure' : 'normal';
+                return (
+                  <View key={si} style={[st.row, x.done && { opacity: 0.6 }]}>
+                    <Pressable
+                      onPress={() => patchSet(si, { type: next === 'normal' ? undefined : next })}
+                      style={[st.badge, { borderColor: badgeColor }]}
+                      accessibilityLabel="Cambiar tipo de serie"
+                    >
+                      <Text style={{ color: badgeColor, fontWeight: '800' }}>{label}</Text>
+                    </Pressable>
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <NumInput decimal value={x.weight} onChange={(n) => patchSet(si, { weight: n })} />
+                    </View>
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <NumInput value={x.reps} onChange={(n) => patchSet(si, { reps: n })} />
+                    </View>
+                    {showRpe && (
+                      <View style={{ flex: 0.8, alignItems: 'center' }}>
+                        <NumInput decimal value={x.rpe ?? 0} onChange={(n) => patchSet(si, { rpe: n > 0 ? Math.min(10, n) : undefined })} />
+                      </View>
+                    )}
+                    <Pressable onPress={() => markDone(ei, si)} style={[st.check, x.done && { backgroundColor: colors.good }]}>
+                      <Text style={{ color: colors.onAccent, fontWeight: '800' }}>✓</Text>
+                    </Pressable>
                   </View>
-                  <View style={{ flex: 1, alignItems: 'center' }}>
-                    <NumInput
-                      value={x.reps}
-                      onChange={(n) =>
-                        setActive((a) => ({
-                          ...a,
-                          exercises: a.exercises.map((ex, i) =>
-                            i !== ei ? ex : { ...ex, sets: ex.sets.map((q, j) => (j === si ? { ...q, reps: n } : q)) },
-                          ),
-                        }))
-                      }
-                    />
-                  </View>
-                  <Pressable onPress={() => markDone(ei, si)} style={[st.check, x.done && { backgroundColor: colors.good }]}>
-                    <Text style={{ color: colors.onAccent, fontWeight: '800' }}>✓</Text>
+                );
+              })}
+              <Text style={[ui.muted, { marginBottom: 8 }]}>Toca el número de serie: W calentamiento · D dropset · F al fallo</Text>
+
+              <View style={st.restRow}>
+                <Text style={ui.muted}>Descanso de este ejercicio</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Pressable style={st.stepBtn} onPress={() => setRest(exRest - 15)}>
+                    <Text style={st.stepTxt}>−</Text>
+                  </Pressable>
+                  <Text style={[ui.text, { minWidth: 44, textAlign: 'center', fontWeight: '700' }]}>
+                    {Math.floor(exRest / 60)}:{String(exRest % 60).padStart(2, '0')}
+                  </Text>
+                  <Pressable style={st.stepBtn} onPress={() => setRest(exRest + 15)}>
+                    <Text style={st.stepTxt}>+</Text>
                   </Pressable>
                 </View>
-              ))}
+              </View>
+
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 <View style={{ flex: 1 }}>
                   <Button
@@ -277,10 +356,12 @@ export function WorkoutScreen() {
               {
                 exerciseId: id,
                 name: exerciseName(id),
+                note: lastNote(workouts, id),
                 sets: Array.from({ length: 3 }, (_, i) => ({
                   reps: prev?.[i]?.reps ?? 10,
                   weight: prev?.[i]?.weight ?? 0,
                   done: false,
+                  type: prev?.[i]?.type,
                 })),
               },
             ],
@@ -312,6 +393,23 @@ const makeStyles = (colors: Colors) =>
     paddingHorizontal: 12,
     fontSize: 15,
   },
+  prBanner: { backgroundColor: colors.accent, paddingVertical: 10, paddingHorizontal: 14, marginHorizontal: 12, marginTop: 4, borderRadius: 12 },
+  noteInput: {
+    color: colors.text,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+    fontSize: 14,
+    minHeight: 40,
+  },
+  badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  restRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  stepBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  stepTxt: { color: colors.text, fontSize: 18, fontWeight: '700' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   check: { width: 44, height: 40, borderRadius: 10, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },

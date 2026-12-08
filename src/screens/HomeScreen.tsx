@@ -5,29 +5,14 @@ import { ExerciseImage } from '../components/ExerciseImage';
 import { NumInput } from '../components/NumInput';
 import { Screen } from '../components/Screen';
 import { Button, Card, useUI } from '../components/ui';
+import { fmtDate, fmtDuration, fmtLongDay, MONTHS, pad } from '../format';
 import { useStore, volume } from '../store';
 import { Colors, useStyles, useTheme } from '../theme';
-import { WorkoutLog } from '../types';
-import { dayKey } from '../workout';
+import { SetType, WorkoutLog } from '../types';
+import { PRKind, buildFromWorkout, computePRs, dayKey } from '../workout';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const DAYS_ES = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const PAGE = 30;
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const fmtDate = (t: number) => {
-  const d = new Date(t);
-  return `${DAYS_ES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toLowerCase()} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fmtLongDay = (key: string) => {
-  const [y, m, d] = key.split('-').map(Number);
-  return `${DAYS_ES[new Date(y, m - 1, d).getDay()]} ${d} de ${MONTHS[m - 1].toLowerCase()}`;
-};
-export const fmtDuration = (ms: number) => {
-  const min = Math.max(1, Math.round(ms / 60000));
-  return min >= 60 ? `${Math.floor(min / 60)} h ${pad(min % 60)} min` : `${min} min`;
-};
 
 export function HomeScreen() {
   const nav = useNavigation<any>();
@@ -48,6 +33,7 @@ export function HomeScreen() {
     return map;
   }, [workouts]);
 
+  const prs = useMemo(() => computePRs(workouts), [workouts]);
   const sorted = useMemo(() => [...workouts].sort((a, b) => b.startedAt - a.startedAt), [workouts]);
   const list = selected ? [...(byDay[selected] ?? [])].sort((a, b) => b.startedAt - a.startedAt) : sorted.slice(0, shown);
 
@@ -146,7 +132,7 @@ export function HomeScreen() {
           </Text>
         )}
         {list.map((w) => (
-          <WorkoutCard key={w.id} w={w} />
+          <WorkoutCard key={w.id} w={w} prs={prs} />
         ))}
         {!selected && sorted.length > shown && <Button title="Ver más" kind="ghost" onPress={() => setShown((n) => n + PAGE)} />}
       </ScrollView>
@@ -154,12 +140,27 @@ export function HomeScreen() {
   );
 }
 
-function WorkoutCard({ w }: { w: WorkoutLog }) {
+function WorkoutCard({ w, prs }: { w: WorkoutLog; prs: Map<string, PRKind[]> }) {
+  const nav = useNavigation<any>();
   const ui = useUI();
   const { colors } = useTheme();
   const st = useStyles(makeStyles);
-  const { exerciseById, update } = useStore();
+  const { exerciseById, update, active } = useStore();
   const [open, setOpen] = useState(false);
+  const prCount = w.exercises.reduce((n, e, ei) => n + e.sets.filter((_, si) => prs.has(`${w.id}:${ei}:${si}`)).length, 0);
+
+  const repeat = () => {
+    const go = () => {
+      update((s) => ({ ...s, active: buildFromWorkout(w) }));
+      nav.navigate('Workout');
+    };
+    if (active) {
+      Alert.alert('Ya hay un entreno en curso', '¿Descartarlo y repetir este?', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Descartar', style: 'destructive', onPress: go },
+      ]);
+    } else go();
+  };
 
   const title = w.name?.trim() || w.routineName;
   const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
@@ -177,7 +178,7 @@ function WorkoutCard({ w }: { w: WorkoutLog }) {
       <Pressable onPress={() => setOpen((v) => !v)}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
-            <Text style={ui.h2}>{title}</Text>
+            <Text style={ui.h2}>{title}{prCount ? `  🏆 ${prCount}` : ''}</Text>
             <Text style={ui.muted}>
               {fmtDate(w.startedAt)}
               {w.gym ? ` · ${w.gym}` : ''}
@@ -196,18 +197,30 @@ function WorkoutCard({ w }: { w: WorkoutLog }) {
         <View style={{ marginTop: 12, gap: 12 }}>
           {w.exercises.map((e, i) => (
             <View key={i}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              <Pressable
+                onPress={() => nav.navigate('ExerciseDetail', { id: e.exerciseId })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}
+              >
                 <ExerciseImage exercise={exerciseById(e.exerciseId)} size={32} />
                 <Text style={[ui.text, { fontWeight: '700', flex: 1 }]}>{e.name}</Text>
-              </View>
-              {e.sets.map((s, j) => (
-                <View key={j} style={st.setRow}>
-                  <Text style={[ui.muted, { width: 28 }]}>{j + 1}</Text>
-                  <Text style={ui.text}>
-                    {s.weight} kg × {s.reps}
-                  </Text>
-                </View>
-              ))}
+                <Text style={{ color: colors.muted }}>›</Text>
+              </Pressable>
+              {e.sets.map((s, j) => {
+                const t: SetType = s.type ?? 'normal';
+                const tag = t === 'warmup' ? 'W' : t === 'drop' ? 'D' : t === 'failure' ? 'F' : '';
+                return (
+                  <View key={j} style={st.setRow}>
+                    <Text style={[ui.muted, { width: 28 }]}>{j + 1}</Text>
+                    <Text style={[ui.text, { flex: 1 }]}>
+                      {s.weight} kg × {s.reps}
+                      {tag ? `  (${tag})` : ''}
+                      {s.rpe ? `  · RPE ${s.rpe}` : ''}
+                    </Text>
+                    {prs.has(`${w.id}:${i}:${j}`) ? <Text>🏆</Text> : null}
+                  </View>
+                );
+              })}
+              {e.note?.trim() ? <Text style={[ui.muted, { fontStyle: 'italic', paddingLeft: 42, marginTop: 2 }]}>{e.note}</Text> : null}
             </View>
           ))}
           <Text style={ui.muted}>Volumen total: {Math.round(volume(w))} kg</Text>
@@ -227,6 +240,7 @@ function WorkoutCard({ w }: { w: WorkoutLog }) {
             <Text style={[ui.muted, { marginTop: 10, marginBottom: 6 }]}>LPM medio (se rellena solo si el reloj lo envía)</Text>
             <NumInput value={w.avgHr ?? 0} onChange={(n) => patch({ avgHr: n > 0 ? Math.round(n) : undefined })} />
           </View>
+          <Button title="Repetir este entreno" onPress={repeat} />
           <Button title="Eliminar entreno" kind="danger" onPress={remove} />
         </View>
       )}

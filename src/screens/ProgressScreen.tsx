@@ -1,18 +1,27 @@
+import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { Chart } from '../components/Chart';
 import { Chip } from '../components/Chip';
 import { Screen } from '../components/Screen';
-import { Card, useUI } from '../components/ui';
-import { e1rm, useStore } from '../store';
+import { Button, Card, useUI } from '../components/ui';
+import { useStore } from '../store';
 import { useTheme } from '../theme';
+import { e1rmSeries, setsByMuscle } from '../workout';
 
-type Point = { t: number; value: number };
+const PERIODS = [
+  { label: '7 días', days: 7 },
+  { label: '30 días', days: 30 },
+  { label: 'Todo', days: 0 },
+] as const;
 
 export function ProgressScreen() {
+  const nav = useNavigation<any>();
   const ui = useUI();
   const { colors } = useTheme();
-  const { workouts, exercises } = useStore();
+  const { workouts, exercises, exerciseById } = useStore();
+  const [period, setPeriod] = useState(0);
+
   const used = useMemo(() => {
     const ids = new Set<string>();
     workouts.forEach((w) => w.exercises.forEach((e) => ids.add(e.exerciseId)));
@@ -21,69 +30,61 @@ export function ProgressScreen() {
   const [sel, setSel] = useState<string | null>(null);
   const current = sel ?? used[0]?.id ?? null;
 
-  const points: Point[] = useMemo(() => {
-    if (!current) return [];
-    return [...workouts]
-      .sort((a, b) => a.startedAt - b.startedAt)
-      .flatMap((w) => {
-        const e = w.exercises.find((x) => x.exerciseId === current);
-        if (!e) return [];
-        const best = Math.max(0, ...e.sets.filter((s) => s.weight > 0).map((s) => e1rm(s.weight, s.reps)));
-        return best > 0 ? [{ t: w.startedAt, value: best }] : [];
-      });
-  }, [workouts, current]);
-
+  const points = useMemo(() => (current ? e1rmSeries(workouts, current) : []), [workouts, current]);
   const pr = points.length ? Math.max(...points.map((p) => p.value)) : 0;
+
+  const muscles = useMemo(() => {
+    const days = PERIODS[period].days;
+    const since = days ? Date.now() - days * 86400000 : 0;
+    return setsByMuscle(workouts, (id) => exerciseById(id)?.muscle ?? 'Otro', since);
+  }, [workouts, period, exerciseById]);
+  const maxSets = Math.max(1, ...muscles.map((m) => m.sets));
 
   return (
     <Screen>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={ui.h1}>Progreso</Text>
-      {used.length === 0 ? (
-        <Text style={ui.muted}>Registra tu primer entreno para ver tu evolución.</Text>
-      ) : (
-        <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {used.map((e) => (
-              <Chip key={e.id} label={e.name} active={e.id === current} onPress={() => setSel(e.id)} />
-            ))}
-          </ScrollView>
-          <Card>
-            <Text style={ui.muted}>1RM estimado (fórmula de Epley)</Text>
-            <Text style={[ui.h1, { marginBottom: 8 }]}>{pr ? `${pr.toFixed(1)} kg` : '—'}</Text>
-            <Chart points={points} />
-          </Card>
-        </>
-      )}
-    </ScrollView>
-    </Screen>
-  );
-}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+        <Text style={ui.h1}>Progreso</Text>
+        {used.length === 0 ? (
+          <Text style={ui.muted}>Registra tu primer entreno para ver tu evolución.</Text>
+        ) : (
+          <>
+            <Card>
+              <Text style={ui.h2}>Músculos trabajados</Text>
+              <Text style={[ui.muted, { marginBottom: 10 }]}>Series de trabajo (sin calentamiento) por grupo muscular.</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                {PERIODS.map((p, i) => (
+                  <Chip key={p.label} label={p.label} active={period === i} onPress={() => setPeriod(i)} />
+                ))}
+              </View>
+              {muscles.length === 0 && <Text style={ui.muted}>Sin series en este periodo.</Text>}
+              {muscles.map((m) => (
+                <View key={m.muscle} style={{ marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+                    <Text style={ui.text}>{m.muscle}</Text>
+                    <Text style={ui.muted}>{m.sets}</Text>
+                  </View>
+                  <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.border }}>
+                    <View style={{ width: `${(m.sets / maxSets) * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
+                  </View>
+                </View>
+              ))}
+            </Card>
 
-function Chart({ points }: { points: Point[] }) {
-  const ui = useUI();
-  const { colors } = useTheme();
-  const W = 320, H = 180, P = 28;
-  if (points.length < 2) {
-    return <Text style={ui.muted}>Necesitas al menos 2 sesiones para ver la gráfica.</Text>;
-  }
-  const minT = points[0].t, maxT = points[points.length - 1].t;
-  const vals = points.map((p) => p.value);
-  const minV = Math.min(...vals), maxV = Math.max(...vals);
-  const spanV = maxV - minV || 1;
-  const x = (t: number) => P + ((t - minT) / (maxT - minT || 1)) * (W - 2 * P);
-  const y = (v: number) => H - P - ((v - minV) / spanV) * (H - 2 * P);
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
-        <Line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke={colors.border} />
-        <SvgText x={4} y={y(maxV) + 4} fill={colors.muted} fontSize="10">{maxV.toFixed(0)}</SvgText>
-        <SvgText x={4} y={y(minV) + 4} fill={colors.muted} fontSize="10">{minV.toFixed(0)}</SvgText>
-        <Polyline points={points.map((p) => `${x(p.t)},${y(p.value)}`).join(' ')} fill="none" stroke={colors.accent} strokeWidth="3" />
-        {points.map((p, i) => (
-          <Circle key={i} cx={x(p.t)} cy={y(p.value)} r="4" fill={colors.accent} />
-        ))}
-      </Svg>
-    </View>
+            <Text style={ui.h2}>Por ejercicio</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {used.map((e) => (
+                <Chip key={e.id} label={e.name} active={e.id === current} onPress={() => setSel(e.id)} />
+              ))}
+            </ScrollView>
+            <Card>
+              <Text style={ui.muted}>1RM estimado (fórmula de Epley)</Text>
+              <Text style={[ui.h1, { marginBottom: 8 }]}>{pr ? `${pr.toFixed(1)} kg` : '—'}</Text>
+              <Chart points={points} />
+            </Card>
+            {current && <Button title="Ver ficha completa" onPress={() => nav.navigate('ExerciseDetail', { id: current })} />}
+          </>
+        )}
+      </ScrollView>
+    </Screen>
   );
 }

@@ -44,3 +44,12 @@ Además hay 12 ejercicios propios en español (`src/exercises.ts`) y los que cre
 - Comprobado en este entorno: `tsc`, `expo export` (Android), `expo prebuild` de iOS y Android (incluido el target del reloj).
 - **No probado**: ejecución en dispositivos, compilación Xcode del target watchOS, `zeus build` de Amazfit,
   instalación con Sideloadly de la app del reloj embebida.
+
+## Funciones tipo Hevy
+
+- Tipos de serie (calentamiento, drop set, al fallo) y RPE opcional (se desactiva en Ajustes).
+- Notas y descanso propio por ejercicio.
+- Ficha de ejercicio: récords (peso máximo, 1RM estimado, mejor volumen), gráfica e historial.
+- Récords personales 🏆 detectados al marcar series (el calentamiento no cuenta; la primera vez solo fija la base).
+- Músculos trabajados (7 días / 30 días / todo).
+- Carpetas de rutinas, duplicar rutinas y repetir entrenos del historial.

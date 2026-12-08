@@ -1,8 +1,17 @@
-export type Exercise = { id: string; name: string; muscle: string; equipment?: string; image?: string; gyms?: string[] };
+export type Exercise = {
+  id: string;
+  name: string;
+  muscle: string;
+  equipment?: string;
+  image?: string;
+  gyms?: string[];
+  rest?: number; // descanso propio de este ejercicio (s); si falta, se usa el general
+};
 export type RoutineExercise = { exerciseId: string; sets: number; reps: number };
-export type Routine = { id: string; name: string; exercises: RoutineExercise[] };
-export type SetLog = { reps: number; weight: number; done: boolean };
-export type ExerciseLog = { exerciseId: string; name: string; sets: SetLog[] };
+export type Routine = { id: string; name: string; folder?: string; exercises: RoutineExercise[] };
+export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
+export type SetLog = { reps: number; weight: number; done: boolean; type?: SetType; rpe?: number };
+export type ExerciseLog = { exerciseId: string; name: string; note?: string; sets: SetLog[] };
 export type WorkoutLog = {
   id: string;
   routineName: string;
@@ -24,4 +33,4 @@ export type ActiveWorkout = {
 };
 
 /** Cambios del usuario sobre un ejercicio (del catálogo o propio). gyms vacío/ausente = disponible en todos. */
-export type ExerciseEdit = { name?: string; muscle?: string; gyms?: string[] };
+export type ExerciseEdit = { name?: string; muscle?: string; gyms?: string[]; rest?: number };

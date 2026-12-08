@@ -43,7 +43,10 @@ export function ExerciseEditScreen() {
         customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, name: n, muscle, gyms: g } : e)),
       }));
     } else {
-      update((s) => ({ ...s, exerciseEdits: { ...s.exerciseEdits, [id!]: { name: n, muscle, gyms: g } } }));
+      update((s) => ({
+        ...s,
+        exerciseEdits: { ...s.exerciseEdits, [id!]: { ...s.exerciseEdits[id!], name: n, muscle, gyms: g } },
+      }));
     }
     nav.goBack();
   };

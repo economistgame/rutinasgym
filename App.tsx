@@ -6,6 +6,7 @@ import React from 'react';
 import { Platform, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ExerciseEditScreen } from './src/screens/ExerciseEditScreen';
+import { ExerciseDetailScreen } from './src/screens/ExerciseDetailScreen';
 import { ExercisesScreen } from './src/screens/ExercisesScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ProgressScreen } from './src/screens/ProgressScreen';
@@ -71,6 +72,7 @@ function Root() {
         <Stack.Screen name="Workout" component={WorkoutScreen} options={{ title: 'Entreno' }} />
         <Stack.Screen name="Exercises" component={ExercisesScreen} options={{ title: 'Ejercicios' }} />
         <Stack.Screen name="ExerciseEdit" component={ExerciseEditScreen} options={{ title: 'Ejercicio' }} />
+        <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={{ title: 'Ficha' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

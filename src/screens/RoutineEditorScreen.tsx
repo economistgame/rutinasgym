@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { ExercisePicker } from '../components/ExercisePicker';
 import { NumInput } from '../components/NumInput';
 import { ExerciseImage } from '../components/ExerciseImage';
+import { Chip } from '../components/Chip';
 import { Button, Card, useUI } from '../components/ui';
 import { uid, useStore } from '../store';
 import { useTheme } from '../theme';
@@ -15,6 +16,8 @@ export function RoutineEditorScreen() {
   const ui = useUI();
   const { colors } = useTheme();
   const { routines, exerciseName, exerciseById, update } = useStore();
+  const folders = Array.from(new Set(routines.map((r) => r.folder).filter((f): f is string => !!f)));
+  const [newFolder, setNewFolder] = useState(false);
   const existing = routines.find((r) => r.id === params?.id);
   const [routine, setRoutine] = useState<Routine>(existing ?? { id: uid(), name: '', exercises: [] });
   const [picking, setPicking] = useState(false);
@@ -24,8 +27,8 @@ export function RoutineEditorScreen() {
     update((s) => ({
       ...s,
       routines: existing
-        ? s.routines.map((r) => (r.id === routine.id ? { ...routine, name: routine.name.trim() } : r))
-        : [...s.routines, { ...routine, name: routine.name.trim() }],
+        ? s.routines.map((r) => (r.id === routine.id ? { ...routine, name: routine.name.trim(), folder: routine.folder?.trim() || undefined } : r))
+        : [...s.routines, { ...routine, name: routine.name.trim(), folder: routine.folder?.trim() || undefined }],
     }));
     nav.goBack();
   };
@@ -64,6 +67,27 @@ export function RoutineEditorScreen() {
         placeholder="Nombre (p. ej. Push)"
         placeholderTextColor={colors.muted}
       />
+
+      <View>
+        <Text style={[ui.muted, { marginBottom: 6 }]}>Carpeta</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip label="Sin carpeta" active={!routine.folder && !newFolder} onPress={() => { setNewFolder(false); setRoutine((r) => ({ ...r, folder: undefined })); }} />
+          {folders.map((f) => (
+            <Chip key={f} label={f} active={routine.folder === f && !newFolder} onPress={() => { setNewFolder(false); setRoutine((r) => ({ ...r, folder: f })); }} />
+          ))}
+          <Chip label="+ Nueva" active={newFolder} onPress={() => { setNewFolder(true); setRoutine((r) => ({ ...r, folder: '' })); }} />
+        </View>
+        {newFolder && (
+          <TextInput
+            style={{ backgroundColor: colors.card, color: colors.text, borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.border }}
+            value={routine.folder ?? ''}
+            onChangeText={(folder) => setRoutine((r) => ({ ...r, folder }))}
+            placeholder="Nombre de la carpeta"
+            placeholderTextColor={colors.muted}
+            autoFocus
+          />
+        )}
+      </View>
 
       {routine.exercises.map((e, i) => (
         <Card key={i}>

@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { Button, Card, useUI } from '../components/ui';
 import { Screen } from '../components/Screen';
 import { useStore } from '../store';
@@ -12,7 +12,7 @@ export function SettingsScreen() {
   const nav = useNavigation<any>();
   const ui = useUI();
   const { colors } = useTheme();
-  const { theme, accent, restSeconds, gyms, workouts, update } = useStore();
+  const { theme, accent, restSeconds, showRpe, gyms, workouts, update } = useStore();
   const [gymText, setGymText] = useState('');
 
   const addGym = () => {
@@ -116,6 +116,20 @@ export function SettingsScreen() {
           <View style={{ width: 56 }}>
             <Button title="+" kind="ghost" onPress={() => setRest(15)} />
           </View>
+        </View>
+      </Card>
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={ui.h2}>Mostrar RPE en las series</Text>
+            <Text style={ui.muted}>Esfuerzo percibido de 1 a 10 en cada serie.</Text>
+          </View>
+          <Switch
+            value={showRpe}
+            onValueChange={(v) => update((s) => ({ ...s, showRpe: v }))}
+            trackColor={{ true: colors.accent, false: colors.border }}
+          />
         </View>
       </Card>
 

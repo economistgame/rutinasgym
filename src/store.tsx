@@ -2,6 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CATALOG_EXERCISES, DEFAULT_EXERCISES } from './exercises';
 import { ActiveWorkout, Exercise, ExerciseEdit, Routine, WorkoutLog } from './types';
+import { e1rm, isWork } from './workout';
+
+export { e1rm };
 
 type State = {
   routines: Routine[];
@@ -14,6 +17,7 @@ type State = {
   gyms: string[];
   lastGym: string;
   exerciseEdits: Record<string, ExerciseEdit>;
+  showRpe: boolean;
 };
 
 const KEY = 'entrenos:v1';
@@ -28,6 +32,7 @@ const initial: State = {
   gyms: [],
   lastGym: '',
   exerciseEdits: {},
+  showRpe: true,
 };
 
 type Ctx = State & {
@@ -89,10 +94,8 @@ export function useStore() {
   return c;
 }
 
-/** Estimated 1RM (Epley) */
-export const e1rm = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + reps / 30));
 export const volume = (w: WorkoutLog) =>
   w.exercises.reduce(
-    (a, e) => a + e.sets.filter((s) => s.done).reduce((b, s) => b + s.reps * s.weight, 0),
+    (a, e) => a + e.sets.filter((s) => s.done && isWork(s)).reduce((b, s) => b + s.reps * s.weight, 0),
     0,
   );

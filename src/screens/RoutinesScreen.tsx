@@ -4,7 +4,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import { ExerciseImage } from '../components/ExerciseImage';
 import { Button, Card, useUI } from '../components/ui';
 import { Screen } from '../components/Screen';
-import { useStore } from '../store';
+import { uid, useStore } from '../store';
 import { useTheme } from '../theme';
 import { buildActive } from '../workout';
 
@@ -30,6 +30,21 @@ export function RoutinesScreen() {
       ]);
     } else go();
   };
+
+  const duplicate = (id: string) =>
+    update((s) => {
+      const r = s.routines.find((x) => x.id === id);
+      if (!r) return s;
+      return { ...s, routines: [...s.routines, { ...r, id: uid(), name: `${r.name} (copia)`, exercises: r.exercises.map((e) => ({ ...e })) }] };
+    });
+
+  const groups = [
+    ...Array.from(new Set(routines.map((r) => r.folder).filter((f): f is string => !!f))).map((f) => ({
+      name: f as string | null,
+      items: routines.filter((r) => r.folder === f),
+    })),
+    { name: null as string | null, items: routines.filter((r) => !r.folder) },
+  ].filter((g) => g.items.length > 0);
 
   return (
     <Screen>
@@ -58,7 +73,10 @@ export function RoutinesScreen() {
         <Text style={ui.muted}>Aún no tienes rutinas. Crea una plantilla (p. ej. "Push", "Pierna") y reutilízala.</Text>
       )}
 
-      {routines.map((r) => (
+      {groups.map((g) => (
+        <View key={g.name ?? '_'} style={{ gap: 12 }}>
+          {g.name && <Text style={[ui.muted, { fontWeight: '700', marginTop: 4 }]}>📁 {g.name}</Text>}
+      {g.items.map((r) => (
         <Card key={r.id}>
           <Text style={ui.h2}>{r.name}</Text>
           {r.exercises.length > 0 && (
@@ -78,8 +96,13 @@ export function RoutinesScreen() {
             <View style={{ flex: 1 }}>
               <Button title="Editar" kind="ghost" onPress={() => nav.navigate('RoutineEditor', { id: r.id })} />
             </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Duplicar" kind="ghost" onPress={() => duplicate(r.id)} />
+            </View>
           </View>
         </Card>
+      ))}
+        </View>
       ))}
     </ScrollView>
     </Screen>
